@@ -1,0 +1,4 @@
+VITE_API_URL=http://localhost:8000
+VITE_SUPABASE_URL=https://txickomwpuqpwnpidkie.supabase.co
+VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR4aWNrb213cHVxcHducGlka2llIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjA5NDk1MjIsImV4cCI6MjA3NjUyNTUyMn0.g9nMIQgL6K3GOoiyKm-O2iwdvGNIipKr4AxlNmDQcg0
+
