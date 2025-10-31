@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional, List
+from typing import Optional, List, Dict
 from pydantic import BaseModel, Field
 
 
@@ -81,4 +81,6 @@ class ChatResponse(BaseModel):
     session_id: str
     message: ChatMessage
     outfit_recommendations: Optional[List[WardrobeItemResponse]] = None
+    selected_items: Optional[Dict] = None  # Stores selected items in current outfit session
+    outfit_stage: Optional[str] = None  # Current stage: "asking_preference", "searching_tops", "tops_selected", "searching_bottoms", "complete"
 

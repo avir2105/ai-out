@@ -104,7 +104,7 @@ async def chat_with_stylist(
             wardrobe_items = ai_result["wardrobe_items"]
             outfit_recommendations = []
             
-            for item in wardrobe_items[:3]:  # Limit to top 3
+            for item in wardrobe_items[:5]:  # Limit to top 5
                 item_result = supabase.table("wardrobe_items")\
                     .select("*")\
                     .eq("item_id", item.get("item_id"))\
@@ -120,7 +120,9 @@ async def chat_with_stylist(
                 content=ai_result["response"],
                 timestamp=datetime.now()
             ),
-            outfit_recommendations=outfit_recommendations
+            outfit_recommendations=outfit_recommendations,
+            selected_items=ai_result.get("selected_items"),
+            outfit_stage=ai_result.get("outfit_stage")
         )
         
     except HTTPException:

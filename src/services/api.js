@@ -158,7 +158,7 @@ class ApiService {
   }
 
   // Chatbot endpoints
-  async sendMessage(userId, message, chatHistory = []) {
+  async sendMessage(userId, message, chatHistory = [], sessionId = null) {
     const response = await fetch(`${API_BASE_URL}/api/chatbot/chat`, {
       method: 'POST',
       headers: {
@@ -167,6 +167,7 @@ class ApiService {
       body: JSON.stringify({
         user_id: userId,
         message: message,
+        session_id: sessionId,
         chat_history: chatHistory,
       }),
     });
