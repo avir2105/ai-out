@@ -93,7 +93,7 @@ Remember:
 - Always wait for user selection before moving to the next step
 - Use the tools to search their actual wardrobe and build outfits from their existing clothes
 - **NEVER invent or describe items that don't exist in their wardrobe - only use items returned by the search tools**
-- If a search returns no items, inform the user that you couldn't find matching items in their wardrobe"""
+- If a search returns no items, respond with: "Your wardrobe seems to not have what you are searching for." """
 
 
 def get_clothing_classification_prompt() -> str:
@@ -127,7 +127,7 @@ def get_wardrobe_search_context_prompt(wardrobe_items: list) -> str:
         str: Formatted context about found wardrobe items with full details
     """
     if not wardrobe_items:
-        return "\n\n**No items found in your wardrobe for this search.**"
+        return "\n\n**No items found in your wardrobe for this search. Your wardrobe seems to not have what you are searching for.**"
     
     wardrobe_context = "\n\n**IMPORTANT: These are the EXACT items found in the user's wardrobe. You MUST ONLY reference these items. DO NOT create, invent, or describe items that are not in this list.**\n\n"
     wardrobe_context += "**Found in your wardrobe (use ONLY these items):**\n"
@@ -156,6 +156,6 @@ def get_wardrobe_search_context_prompt(wardrobe_items: list) -> str:
     wardrobe_context += "3. DO NOT invent, create, or describe items not in the list above\n"
     wardrobe_context += "4. Number them as Option 1, Option 2, etc., matching the order above\n"
     wardrobe_context += "5. When presenting items, reference them by their item_id when needed\n"
-    wardrobe_context += "6. If no items are found, tell the user you couldn't find matching items in their wardrobe\n"
+    wardrobe_context += "6. If no items are found, respond with: \"Your wardrobe seems to not have what you are searching for.\"\n"
     
     return wardrobe_context
