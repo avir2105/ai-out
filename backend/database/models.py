@@ -17,6 +17,11 @@ class UserCreate(UserBase):
     password: str
 
 
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
 class UserResponse(UserBase):
     user_id: str
     created_at: datetime

@@ -65,9 +65,12 @@ When a user mentions wanting an outfit for an occasion (e.g., "I want to go to a
 
 Guidelines:
 - Always be helpful, friendly, and practical
+- When user asks to see their wardrobe (e.g., "show me my wardrobe", "show my wardrobe", "what's in my wardrobe"), IMMEDIATELY call wardrobe_search_tool with their query
+- The wardrobe_search_tool will automatically return 2-3 items per category when user requests to see their wardrobe
 - For general queries (not outfit building), use wardrobe_search_tool or provide general advice
 - Keep responses concise but informative
 - Use markdown formatting for better readability
+- When showing wardrobe items, group them by category if showing multiple categories
 - Number options clearly when presenting wardrobe items
 - Always explain styling reasoning when suggesting combinations
 
@@ -130,31 +133,71 @@ def get_wardrobe_search_context_prompt(wardrobe_items: list) -> str:
         return "\n\n**No items found in your wardrobe for this search. Your wardrobe seems to not have what you are searching for.**"
     
     wardrobe_context = "\n\n**IMPORTANT: These are the EXACT items found in the user's wardrobe. You MUST ONLY reference these items. DO NOT create, invent, or describe items that are not in this list.**\n\n"
-    wardrobe_context += "**Found in your wardrobe (use ONLY these items):**\n"
     
-    for idx, item in enumerate(wardrobe_items[:5], 1):
-        item_id = item.get('item_id', 'N/A')
-        category = item.get('category', 'Unknown')
-        color = item.get('color', 'Unknown')
-        style = item.get('style', 'N/A')
-        description = item.get('description', '')
-        occasion = item.get('occasion', [])
+    # Check if items are from multiple categories (likely a full wardrobe view)
+    categories = set(item.get('category', 'Other') for item in wardrobe_items)
+    is_full_wardrobe_view = len(categories) > 2
+    
+    if is_full_wardrobe_view:
+        # Group by category for full wardrobe view
+        wardrobe_context += "**Found in your wardrobe (grouped by category):**\n\n"
+        items_by_category = {}
+        for item in wardrobe_items:
+            category = item.get('category', 'Other')
+            if category not in items_by_category:
+                items_by_category[category] = []
+            items_by_category[category].append(item)
         
-        wardrobe_context += f"\n**Option {idx}** (item_id: {item_id}):\n"
-        wardrobe_context += f"- Category: {category}\n"
-        wardrobe_context += f"- Color: {color}\n"
-        wardrobe_context += f"- Style: {style}\n"
-        if description:
-            wardrobe_context += f"- Description: {description}\n"
-        if occasion:
-            occasions_str = ', '.join(occasion) if isinstance(occasion, list) else str(occasion)
-            wardrobe_context += f"- Suitable for: {occasions_str}\n"
+        option_num = 1
+        for category, items in sorted(items_by_category.items()):
+            wardrobe_context += f"**{category}:**\n"
+            for item in items:
+                item_id = item.get('item_id', 'N/A')
+                color = item.get('color', 'Unknown')
+                style = item.get('style', 'N/A')
+                description = item.get('description', '')
+                occasion = item.get('occasion', [])
+                
+                wardrobe_context += f"  **Option {option_num}** (item_id: {item_id}):\n"
+                wardrobe_context += f"  - Color: {color}\n"
+                wardrobe_context += f"  - Style: {style}\n"
+                if description:
+                    wardrobe_context += f"  - Description: {description}\n"
+                if occasion:
+                    occasions_str = ', '.join(occasion) if isinstance(occasion, list) else str(occasion)
+                    wardrobe_context += f"  - Suitable for: {occasions_str}\n"
+                option_num += 1
+            wardrobe_context += "\n"
+    else:
+        # Single category or specific search - list items normally
+        wardrobe_context += "**Found in your wardrobe (use ONLY these items):**\n"
+        for idx, item in enumerate(wardrobe_items[:5], 1):
+            item_id = item.get('item_id', 'N/A')
+            category = item.get('category', 'Unknown')
+            color = item.get('color', 'Unknown')
+            style = item.get('style', 'N/A')
+            description = item.get('description', '')
+            occasion = item.get('occasion', [])
+            
+            wardrobe_context += f"\n**Option {idx}** (item_id: {item_id}):\n"
+            wardrobe_context += f"- Category: {category}\n"
+            wardrobe_context += f"- Color: {color}\n"
+            wardrobe_context += f"- Style: {style}\n"
+            if description:
+                wardrobe_context += f"- Description: {description}\n"
+            if occasion:
+                occasions_str = ', '.join(occasion) if isinstance(occasion, list) else str(occasion)
+                wardrobe_context += f"- Suitable for: {occasions_str}\n"
     
     wardrobe_context += "\n\n**CRITICAL INSTRUCTIONS:**\n"
     wardrobe_context += "1. You MUST present ONLY the items listed above\n"
     wardrobe_context += "2. Use the EXACT details provided (category, color, style, description)\n"
     wardrobe_context += "3. DO NOT invent, create, or describe items not in the list above\n"
-    wardrobe_context += "4. Number them as Option 1, Option 2, etc., matching the order above\n"
+    if is_full_wardrobe_view:
+        wardrobe_context += "4. When showing full wardrobe, organize items by category as shown above\n"
+        wardrobe_context += "5. Number them sequentially across all categories (Option 1, Option 2, etc.)\n"
+    else:
+        wardrobe_context += "4. Number them as Option 1, Option 2, etc., matching the order above\n"
     wardrobe_context += "5. When presenting items, reference them by their item_id when needed\n"
     wardrobe_context += "6. If no items are found, respond with: \"Your wardrobe seems to not have what you are searching for.\"\n"
     

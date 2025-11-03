@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Depends
 from supabase import Client
 from database.supabase_client import get_supabase
-from database.models import UserCreate, UserResponse
+from database.models import UserCreate, UserResponse, LoginRequest
 from datetime import datetime
 import logging
 import bcrypt
@@ -54,12 +54,14 @@ async def register_user(
 
 @router.post("/login")
 async def login_user(
-    email: str,
-    password: str,
+    login_data: LoginRequest,
     supabase: Client = Depends(get_supabase)
 ):
     """Login user"""
     try:
+        email = login_data.email
+        password = login_data.password
+        
         # Get user by email
         result = supabase.table("users").select("*").eq("email", email).execute()
         
@@ -67,6 +69,10 @@ async def login_user(
             raise HTTPException(status_code=404, detail="User not found")
         
         user = result.data[0]
+        
+        # Check if user has a password (users created via onboarding might not)
+        if not user.get('password_hash'):
+            raise HTTPException(status_code=401, detail="Account was created without password. Please use registration to create an account with password.")
         
         # Verify password
         if not bcrypt.checkpw(password.encode('utf-8'), user['password_hash'].encode('utf-8')):

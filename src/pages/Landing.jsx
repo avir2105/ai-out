@@ -1,7 +1,8 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Sparkles, ShoppingBag, MessageCircle, Wand2, Smartphone, TrendingUp } from 'lucide-react'
 
 const Landing = () => {
+  const navigate = useNavigate()
   const features = [
     {
       icon: ShoppingBag,
@@ -49,12 +50,20 @@ const Landing = () => {
                 StyleAI
               </span>
             </div>
-            <Link
-              to="/onboarding/gender"
-              className="px-6 py-2 gradient-primary text-white font-semibold rounded-full hover:shadow-lg transform hover:scale-105 transition-all"
-            >
-              Get Started
-            </Link>
+            <div className="flex items-center space-x-3">
+              <button
+                onClick={() => navigate('/login')}
+                className="px-6 py-2 text-purple-600 font-semibold rounded-full hover:bg-purple-50 transition-all cursor-pointer"
+              >
+                Sign In
+              </button>
+              <button
+                onClick={() => navigate('/register')}
+                className="px-6 py-2 gradient-primary text-white font-semibold rounded-full hover:shadow-lg transform hover:scale-105 transition-all cursor-pointer"
+              >
+                Sign Up
+              </button>
+            </div>
           </div>
         </div>
       </header>
@@ -73,14 +82,17 @@ const Landing = () => {
             Digitize your wardrobe, get AI-powered outfit recommendations, and never wonder what to wear again
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-            <Link
-              to="/onboarding/gender"
-              className="px-8 py-4 gradient-primary text-white text-lg font-bold rounded-full hover:shadow-2xl transform hover:scale-105 transition-all"
+            <button
+              onClick={() => navigate('/register')}
+              className="px-8 py-4 gradient-primary text-white text-lg font-bold rounded-full hover:shadow-2xl transform hover:scale-105 transition-all cursor-pointer"
             >
-              Start Your Style Journey
-            </Link>
-            <button className="px-8 py-4 bg-white text-purple-600 text-lg font-bold rounded-full hover:shadow-lg border-2 border-purple-200 transform hover:scale-105 transition-all">
-              Watch Demo
+              Get Started Free
+            </button>
+            <button
+              onClick={() => navigate('/login')}
+              className="px-8 py-4 bg-white text-purple-600 text-lg font-bold rounded-full hover:shadow-lg border-2 border-purple-200 transform hover:scale-105 transition-all cursor-pointer"
+            >
+              Sign In
             </button>
           </div>
         </div>
@@ -136,12 +148,12 @@ const Landing = () => {
           <p className="text-xl text-white/90 mb-8 max-w-2xl mx-auto">
             Join thousands of fashion-forward individuals who trust AI to elevate their style
           </p>
-          <Link
-            to="/onboarding/gender"
-            className="inline-block px-10 py-4 bg-white text-purple-600 text-lg font-bold rounded-full hover:shadow-2xl transform hover:scale-105 transition-all"
+          <button
+            onClick={() => navigate('/register')}
+            className="inline-block px-10 py-4 bg-white text-purple-600 text-lg font-bold rounded-full hover:shadow-2xl transform hover:scale-105 transition-all cursor-pointer"
           >
             Get Started Free
-          </Link>
+          </button>
         </div>
       </section>
 

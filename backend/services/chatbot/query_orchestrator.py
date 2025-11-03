@@ -56,7 +56,25 @@ async def orchestrate_query_processing(
     if wardrobe_items:
         valid_items = validate_wardrobe_items(wardrobe_items)
         if not valid_items:
-            state["final_response"] = "Your wardrobe seems to not have what you are searching for."
+            # Only show wardrobe message if tools were actually called (wardrobe search was attempted)
+            has_tool_calls = hasattr(response, 'tool_calls') and response.tool_calls
+            if has_tool_calls:
+                # Check if this was a "show my wardrobe" request
+                user_message = messages[-1].content if hasattr(messages[-1], 'content') else str(messages[-1])
+                user_message_lower = user_message.lower()
+                wardrobe_show_keywords = [
+                    "show me my wardrobe", "show my wardrobe", "show wardrobe",
+                    "my wardrobe", "show me all my clothes", "all my clothes",
+                    "what's in my wardrobe", "what is in my wardrobe"
+                ]
+                
+                if any(keyword in user_message_lower for keyword in wardrobe_show_keywords):
+                    state["final_response"] = "No items are there in your wardrobe."
+                else:
+                    state["final_response"] = "Your wardrobe seems to not have what you are searching for."
+            else:
+                # Use original LLM response for non-wardrobe queries
+                state["final_response"] = response.content if response.content else "I'm here to help with your fashion needs!"
             state["wardrobe_items"] = []
             return state
         
@@ -66,9 +84,30 @@ async def orchestrate_query_processing(
         )
         state["wardrobe_items"] = valid_items
     else:
-        state["final_response"] = generate_no_items_response(
-            response.content if response.content else None
-        )
+        # No wardrobe items found - check if this was a wardrobe search or general query
+        has_tool_calls = hasattr(response, 'tool_calls') and response.tool_calls
+        if has_tool_calls:
+            # Tools were called but returned nothing - check if it was a "show wardrobe" request
+            user_message = messages[-1].content if hasattr(messages[-1], 'content') else str(messages[-1])
+            user_message_lower = user_message.lower()
+            wardrobe_show_keywords = [
+                "show me my wardrobe", "show my wardrobe", "show wardrobe",
+                "my wardrobe", "show me all my clothes", "all my clothes",
+                "what's in my wardrobe", "what is in my wardrobe",
+                "just show me whatever is in my wardrobe"
+            ]
+            
+            if any(keyword in user_message_lower for keyword in wardrobe_show_keywords):
+                # Empty wardrobe
+                state["final_response"] = "No items are there in your wardrobe."
+            else:
+                # Specific search returned nothing
+                state["final_response"] = generate_no_items_response(
+                    response.content if response.content else None
+                )
+        else:
+            # No tools called - use original LLM response (e.g., for greetings, general questions)
+            state["final_response"] = response.content if response.content else "I'm here to help with your fashion needs!"
         state["wardrobe_items"] = []
     
     # Update state

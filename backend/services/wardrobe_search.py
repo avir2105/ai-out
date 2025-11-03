@@ -8,6 +8,7 @@ The function is designed to be called by LLM through function calling based on i
 import logging
 from typing import List, Dict, Optional
 from services.qdrant_service import qdrant_service
+from database.supabase_client import supabase_client
 
 logger = logging.getLogger(__name__)
 
@@ -25,10 +26,14 @@ async def search_wardrobe_items(
     the given query. It can be used to find specific clothing items, colors,
     styles, or items suitable for particular occasions.
     
+    If the query indicates the user wants to see their entire wardrobe
+    (e.g., "show me my wardrobe", "show wardrobe", "all my clothes"),
+    it will return items grouped by category (2-3 per category).
+    
     Args:
         query (str): The search query describing what the user is looking for.
                     Examples: "blue jeans", "formal shirt", "casual wear", 
-                    "party dress", "winter jacket", "black shoes"
+                    "party dress", "winter jacket", "black shoes", "show me my wardrobe"
         user_id (str): The unique identifier of the user whose wardrobe to search
         limit (int, optional): Maximum number of items to return. Defaults to 10.
         filters (Dict, optional): Additional filters to apply. Can include:
@@ -56,6 +61,26 @@ async def search_wardrobe_items(
         >>> print(f"Found {len(items)} items")
     """
     try:
+        # Check if user wants to see entire wardrobe
+        query_lower = query.lower().strip()
+        wardrobe_show_keywords = [
+            "show me my wardrobe",
+            "show my wardrobe",
+            "show wardrobe",
+            "show me wardrobe",
+            "my wardrobe",
+            "show me all my clothes",
+            "show all my clothes",
+            "all my clothes",
+            "what's in my wardrobe",
+            "what is in my wardrobe",
+            "just show me whatever is in my wardrobe"
+        ]
+        
+        if any(keyword in query_lower for keyword in wardrobe_show_keywords):
+            logger.info(f"User requested full wardrobe view - returning items by category")
+            return await get_wardrobe_by_category(user_id, items_per_category=3)
+        
         logger.info(f"Searching wardrobe for user {user_id} with query: {query}")
         
         # Search using Qdrant service
@@ -143,3 +168,54 @@ async def get_outfit_suggestions(
             "shoes": [],
             "accessories": []
         }
+
+
+async def get_wardrobe_by_category(
+    user_id: str,
+    items_per_category: int = 3
+) -> List[Dict]:
+    """
+    Get wardrobe items grouped by category with a limit per category.
+    Used when user wants to see their entire wardrobe overview.
+    
+    Args:
+        user_id (str): The unique identifier of the user
+        items_per_category (int): Maximum number of items to return per category. Defaults to 3.
+    
+    Returns:
+        List[Dict]: A list of wardrobe items grouped by category (2-3 items per category).
+                   Returns empty list if wardrobe is empty.
+    """
+    try:
+        logger.info(f"Getting wardrobe items by category for user {user_id}")
+        
+        # Get all wardrobe items from database
+        supabase = supabase_client.get_client()
+        result = supabase.table("wardrobe_items").select("*").eq("user_id", user_id).execute()
+        
+        all_items = result.data
+        
+        # Check if wardrobe is empty
+        if not all_items:
+            logger.info(f"No items found in wardrobe for user {user_id}")
+            return []
+        
+        # Group items by category
+        items_by_category = {}
+        for item in all_items:
+            category = item.get('category', 'Other')
+            if category not in items_by_category:
+                items_by_category[category] = []
+            items_by_category[category].append(item)
+        
+        # Limit items per category
+        limited_items = []
+        for category, items in items_by_category.items():
+            limited_items.extend(items[:items_per_category])
+        
+        logger.info(f"Found {len(limited_items)} items across {len(items_by_category)} categories")
+        return limited_items
+        
+    except Exception as e:
+        logger.error(f"Error getting wardrobe by category: {str(e)}")
+        return []
