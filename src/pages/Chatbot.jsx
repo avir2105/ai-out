@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { useApp } from '../context/AppContext'
-import { Send, Sparkles, User, Bot, Image as ImageIcon } from 'lucide-react'
+import { Send, Sparkles, User, Bot, Image as ImageIcon, CheckCircle2 } from 'lucide-react'
 import { apiService } from '../services/api'
 import ReactMarkdown from 'react-markdown'
 
@@ -8,6 +8,11 @@ const Chatbot = () => {
   const { user, wardrobe, chatHistory, addChatMessage } = useApp()
   const [input, setInput] = useState('')
   const [isTyping, setIsTyping] = useState(false)
+  const [sessionId, setSessionId] = useState(null)
+  const [outfitState, setOutfitState] = useState({
+    selectedItems: null,
+    outfitStage: null
+  })
   const messagesEndRef = useRef(null)
 
   useEffect(() => {
@@ -41,7 +46,25 @@ const Chatbot = () => {
       }))
 
       // Call backend API
-      const response = await apiService.sendMessage(user.userId, messageToSend, historyForApi)
+      const response = await apiService.sendMessage(user.userId, messageToSend, historyForApi, sessionId)
+      
+      // Store session_id for state persistence
+      if (response.session_id && !sessionId) {
+        setSessionId(response.session_id)
+      }
+      
+      // Update outfit state from response (merge with existing state)
+      if (response.selected_items || response.outfit_stage) {
+        const mergedSelectedItems = {
+          ...outfitState.selectedItems,
+          ...(response.selected_items || {})
+        }
+        
+        setOutfitState({
+          selectedItems: mergedSelectedItems,
+          outfitStage: response.outfit_stage || outfitState.outfitStage
+        })
+      }
       
       // Extract response content (backend returns message.content)
       const responseContent = response.message?.content || response.response || "Sorry, I couldn't generate a response."
@@ -52,12 +75,18 @@ const Chatbot = () => {
         id: item.item_id || item.id
       }))
       
+      // Determine if this is an outfit selection message (has items and outfit stage)
+      const isOutfitSelection = items.length > 0 && (response.outfit_stage === 'searching_tops' || response.outfit_stage === 'searching_bottoms')
+      
       const aiMessage = {
         id: Date.now() + 1,
         role: 'assistant',
         type: items.length > 0 ? 'outfit' : 'text',
         content: responseContent,
         items: items,
+        outfitStage: response.outfit_stage,
+        selectedItems: response.selected_items,
+        isSelectable: isOutfitSelection, // Mark items as selectable when in selection mode
         timestamp: new Date().toISOString()
       }
       
@@ -81,6 +110,112 @@ const Chatbot = () => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       handleSend()
+    }
+  }
+
+  const handleItemSelect = async (item, index, message) => {
+    if (!user || !user.userId) return
+    
+    // Prevent double selection
+    const isAlreadySelected = message.selectedItems && (
+      (message.selectedItems.top && message.selectedItems.top.item_id === item.item_id) ||
+      (message.selectedItems.bottom && message.selectedItems.bottom.item_id === item.item_id)
+    )
+    
+    if (isAlreadySelected) {
+      return // Item already selected, don't send again
+    }
+    
+    // Get outfit stage from the message itself (more reliable than state)
+    const currentStage = message.outfitStage || outfitState.outfitStage
+    
+    // Create selection message - be more specific to help LLM identify the item
+    let selectionMessage = ''
+    if (currentStage === 'searching_tops') {
+      // Send both option number and item details for better identification
+      selectionMessage = `I'll take option ${index + 1}`
+      // Alternative: could also send item_id but LLM should understand option number
+    } else if (currentStage === 'searching_bottoms') {
+      selectionMessage = `I'll take option ${index + 1}`
+    } else {
+      // Fallback - identify by item characteristics
+      selectionMessage = `I'll take the ${item.color} ${item.category}`
+    }
+    
+    console.log('Selecting item:', { item, index, stage: currentStage, selectionMessage })
+    
+    // Send selection message
+    const userMessage = {
+      id: Date.now(),
+      role: 'user',
+      content: selectionMessage,
+      timestamp: new Date().toISOString()
+    }
+    
+    addChatMessage(userMessage)
+    setIsTyping(true)
+    
+    try {
+      const historyForApi = chatHistory.map(msg => ({
+        role: msg.role === 'assistant' ? 'assistant' : 'user',
+        content: msg.content
+      }))
+      
+      const response = await apiService.sendMessage(user.userId, selectionMessage, historyForApi, sessionId)
+      
+      // Update session_id if provided
+      if (response.session_id) {
+        setSessionId(response.session_id)
+      }
+      
+      // Update outfit state from backend response
+      const newSelectedItems = response.selected_items || outfitState.selectedItems
+      const newOutfitStage = response.outfit_stage || outfitState.outfitStage
+      
+      setOutfitState({
+        selectedItems: newSelectedItems,
+        outfitStage: newOutfitStage
+      })
+      
+      console.log('Selection response:', { 
+        selected_items: newSelectedItems, 
+        outfit_stage: newOutfitStage,
+        wardrobe_items_count: response.outfit_recommendations?.length || 0
+      })
+      
+      const responseContent = response.message?.content || response.response || "Sorry, I couldn't generate a response."
+      const items = (response.outfit_recommendations || []).map(item => ({
+        ...item,
+        id: item.item_id || item.id
+      }))
+      
+      const isOutfitSelection = items.length > 0 && (response.outfit_stage === 'searching_tops' || response.outfit_stage === 'searching_bottoms')
+      
+      const aiMessage = {
+        id: Date.now() + 1,
+        role: 'assistant',
+        type: items.length > 0 ? 'outfit' : 'text',
+        content: responseContent,
+        items: items,
+        outfitStage: response.outfit_stage,
+        selectedItems: response.selected_items,
+        isSelectable: isOutfitSelection,
+        timestamp: new Date().toISOString()
+      }
+      
+      addChatMessage(aiMessage)
+    } catch (error) {
+      console.error('Error selecting item:', error)
+      const errorMessage = {
+        id: Date.now() + 1,
+        role: 'assistant',
+        type: 'text',
+        content: `Sorry, I encountered an error: ${error.message}. Please try again.`,
+        timestamp: new Date().toISOString()
+      }
+      addChatMessage(errorMessage)
+    } finally {
+      setIsTyping(false)
     }
   }
 
@@ -169,38 +304,110 @@ const Chatbot = () => {
 
                       {/* Outfit Items */}
                       {message.type === 'outfit' && message.items && (
-                        <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                          {message.items.map((item) => {
-                            const imageUrl = item.image_url ? 
-                              `${import.meta.env.VITE_API_URL || 'http://localhost:8000'}${item.image_url}` : 
-                              null;
-                            
-                            return (
-                              <div key={item.id} className="bg-white rounded-lg shadow-sm p-3 border border-gray-200 hover:shadow-md transition-shadow">
-                                <div className="aspect-square rounded-md mb-2 overflow-hidden bg-gray-100">
-                                  {imageUrl ? (
-                                    <img 
-                                      src={imageUrl} 
-                                      alt={item.category}
-                                      className="w-full h-full object-cover"
-                                      onError={(e) => {
-                                        e.target.style.display = 'none';
-                                        e.target.nextSibling.style.display = 'flex';
-                                      }}
-                                    />
-                                  ) : null}
-                                  <div className={`w-full h-full flex items-center justify-center ${imageUrl ? 'hidden' : 'flex'}`}>
-                                    <ImageIcon className="w-8 h-8 text-gray-400" />
-                                  </div>
-                                </div>
-                                <p className="text-sm font-semibold text-gray-800 truncate">{item.category}</p>
-                                <p className="text-xs text-gray-600 mb-1">{item.color}</p>
-                                {item.style && (
-                                  <p className="text-xs text-gray-500 truncate">{item.style}</p>
+                        <div className="mt-3">
+                          {/* Outfit Selection Progress Indicator */}
+                          {(message.outfitStage === 'searching_tops' || message.outfitStage === 'searching_bottoms') && (
+                            <div className="mb-3 p-3 bg-purple-50 border border-purple-200 rounded-lg">
+                              <p className="text-sm font-medium text-purple-800">
+                                {message.outfitStage === 'searching_tops' && '👔 Select a top wear option'}
+                                {message.outfitStage === 'searching_bottoms' && '👖 Select a bottom wear option'}
+                              </p>
+                              <p className="text-xs text-purple-600 mt-1">
+                                Click on an option below to select it
+                              </p>
+                            </div>
+                          )}
+                          
+                          {/* Selected Items Display */}
+                          {message.selectedItems && (message.selectedItems.top || message.selectedItems.bottom) && (
+                            <div className="mb-3 p-3 bg-green-50 border border-green-200 rounded-lg">
+                              <p className="text-sm font-medium text-green-800 mb-2">✓ Selected Items:</p>
+                              <div className="flex flex-wrap gap-2">
+                                {message.selectedItems.top && (
+                                  <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-medium">
+                                    Top: {message.selectedItems.top.category}
+                                  </span>
+                                )}
+                                {message.selectedItems.bottom && (
+                                  <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-medium">
+                                    Bottom: {message.selectedItems.bottom.category}
+                                  </span>
                                 )}
                               </div>
-                            );
-                          })}
+                            </div>
+                          )}
+                          
+                          <div className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 ${message.isSelectable ? 'cursor-pointer' : ''}`}>
+                            {message.items.map((item, index) => {
+                              const imageUrl = item.image_url ? 
+                                `${import.meta.env.VITE_API_URL || 'http://localhost:8000'}${item.image_url}` : 
+                                null;
+                              
+                              // Check if this item is selected by comparing item_id
+                              const itemId = item.item_id || item.id
+                              const isSelected = message.selectedItems && (
+                                (message.selectedItems.top && (message.selectedItems.top.item_id === itemId || message.selectedItems.top.item_id === item.item_id)) ||
+                                (message.selectedItems.bottom && (message.selectedItems.bottom.item_id === itemId || message.selectedItems.bottom.item_id === item.item_id))
+                              )
+                              
+                              // Also check global outfit state for selected items
+                              const isGloballySelected = outfitState.selectedItems && (
+                                (outfitState.selectedItems.top && (outfitState.selectedItems.top.item_id === itemId || outfitState.selectedItems.top.item_id === item.item_id)) ||
+                                (outfitState.selectedItems.bottom && (outfitState.selectedItems.bottom.item_id === itemId || outfitState.selectedItems.bottom.item_id === item.item_id))
+                              )
+                              
+                              const itemIsSelected = isSelected || isGloballySelected
+                              
+                              return (
+                                <div
+                                  key={item.id || item.item_id}
+                                  onClick={() => message.isSelectable && !itemIsSelected && handleItemSelect(item, index, message)}
+                                  className={`bg-white rounded-lg shadow-sm p-3 border transition-all relative ${
+                                    message.isSelectable 
+                                      ? 'border-purple-300 hover:border-purple-500 hover:shadow-md cursor-pointer transform hover:scale-105' 
+                                      : 'border-gray-200 hover:shadow-md'
+                                  } ${itemIsSelected ? 'ring-2 ring-green-500 border-green-500 bg-green-50' : ''} ${
+                                    message.isSelectable && !itemIsSelected ? 'hover:bg-purple-50' : ''
+                                  }`}
+                                >
+                                  {message.isSelectable && (
+                                    <div className="absolute top-2 right-2 bg-purple-600 text-white text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center z-10 shadow-md">
+                                      {index + 1}
+                                    </div>
+                                  )}
+                                  {itemIsSelected && (
+                                    <div className="absolute top-2 left-2 bg-green-500 text-white rounded-full p-1 z-10 shadow-md">
+                                      <CheckCircle2 className="w-4 h-4" />
+                                    </div>
+                                  )}
+                                  <div className="aspect-square rounded-md mb-2 overflow-hidden bg-gray-100">
+                                    {imageUrl ? (
+                                      <img 
+                                        src={imageUrl} 
+                                        alt={item.category}
+                                        className="w-full h-full object-cover"
+                                        onError={(e) => {
+                                          e.target.style.display = 'none';
+                                          e.target.nextSibling.style.display = 'flex';
+                                        }}
+                                      />
+                                    ) : null}
+                                    <div className={`w-full h-full flex items-center justify-center ${imageUrl ? 'hidden' : 'flex'}`}>
+                                      <ImageIcon className="w-8 h-8 text-gray-400" />
+                                    </div>
+                                  </div>
+                                  <p className="text-sm font-semibold text-gray-800 truncate">{item.category}</p>
+                                  <p className="text-xs text-gray-600 mb-1">{item.color}</p>
+                                  {item.style && (
+                                    <p className="text-xs text-gray-500 truncate">{item.style}</p>
+                                  )}
+                                  {message.isSelectable && (
+                                    <p className="text-xs text-purple-600 mt-1 font-medium">Click to select</p>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
                         </div>
                       )}
 

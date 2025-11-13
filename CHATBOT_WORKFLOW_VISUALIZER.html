@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Outfit Chatbot - Workflow Visualizer</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .tabs {
+            display: flex;
+            background: #f5f7fa;
+            border-bottom: 2px solid #e1e8ed;
+            overflow-x: auto;
+        }
+
+        .tab {
+            padding: 20px 30px;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+            font-size: 1em;
+            font-weight: 500;
+            color: #64748b;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+            position: relative;
+        }
+
+        .tab:hover {
+            background: #e2e8f0;
+            color: #475569;
+        }
+
+        .tab.active {
+            color: #667eea;
+            background: white;
+        }
+
+        .tab.active::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .tab-content {
+            display: none;
+            padding: 30px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .diagram-container {
+            background: white;
+            border: 2px solid #e1e8ed;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+
+        .diagram-title {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e1e8ed;
+        }
+
+        .diagram-description {
+            color: #64748b;
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+
+        .mermaid {
+            background: #fafbfc;
+            border-radius: 8px;
+            padding: 20px;
+            overflow-x: auto;
+        }
+
+        .info-box {
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+            border-left: 4px solid #667eea;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 25px;
+        }
+
+        .info-box h3 {
+            color: #1e293b;
+            margin-bottom: 10px;
+            font-size: 1.2em;
+        }
+
+        .info-box ul {
+            color: #475569;
+            line-height: 1.8;
+            margin-left: 20px;
+        }
+
+        .info-box li {
+            margin-bottom: 8px;
+        }
+
+        .key-features {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .feature-card {
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+
+        .feature-card h4 {
+            color: #1e293b;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .feature-card p {
+            color: #64748b;
+            line-height: 1.6;
+        }
+
+        .code-block {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 20px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            overflow-x: auto;
+            margin: 20px 0;
+        }
+
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8fafc;
+            border-radius: 8px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+        }
+
+        .legend-text {
+            color: #475569;
+            font-size: 0.9em;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #64748b;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8em;
+            }
+            
+            .tabs {
+                padding: 0;
+            }
+            
+            .tab {
+                padding: 15px 20px;
+                font-size: 0.9em;
+            }
+            
+            .tab-content {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎨 AI Outfit Chatbot</h1>
+            <p>Complete Workflow Visualization - Agentic Graph-Based Processing</p>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="showTab('overview')">Overview</button>
+            <button class="tab" onclick="showTab('main')">Main Workflow</button>
+            <button class="tab" onclick="showTab('scenarios')">Scenarios</button>
+            <button class="tab" onclick="showTab('tools')">Tool Execution</button>
+            <button class="tab" onclick="showTab('state')">State Management</button>
+            <button class="tab" onclick="showTab('errors')">Error Handling</button>
+        </div>
+
+        <!-- Overview Tab -->
+        <div id="overview" class="tab-content active">
+            <div class="info-box">
+                <h3>🚀 System Architecture Overview</h3>
+                <p>This chatbot uses a <strong>LangGraph-based agentic system</strong> with intelligent tool calling, state management, and auto-trigger fallbacks. The system processes user queries through a graph-based workflow with modular components.</p>
+            </div>
+
+            <div class="key-features">
+                <div class="feature-card">
+                    <h4>📊 LangGraph State Machine</h4>
+                    <p>Single-node graph with TypedDict state management, enabling persistent conversation context and outfit building stages.</p>
+                </div>
+                <div class="feature-card">
+                    <h4>🔧 Intelligent Tool Calling</h4>
+                    <p>LLM-driven function calling with 4 specialized tools: wardrobe search, top/bottom wear search, and item storage.</p>
+                </div>
+                <div class="feature-card">
+                    <h4>🤖 Auto-Trigger Fallbacks</h4>
+                    <p>Automatically detects when expected tools should be called but weren't, ensuring reliable wardrobe searches.</p>
+                </div>
+                <div class="feature-card">
+                    <h4>🎯 Two-Stage LLM Processing</h4>
+                    <p>Initial tool-calling LLM (Gemini 2.0 Flash) followed by context-aware response generation with wardrobe details.</p>
+                </div>
+                <div class="feature-card">
+                    <h4>✅ Item Validation</h4>
+                    <p>Ensures all wardrobe items have required fields (item_id, category) before presenting to users.</p>
+                </div>
+                <div class="feature-card">
+                    <h4>💾 State Persistence</h4>
+                    <p>Tracks outfit building progress, selected items, and conversation history across interactions.</p>
+                </div>
+            </div>
+
+            <div class="diagram-container">
+                <div class="diagram-title">System Architecture Diagram</div>
+                <div class="diagram-description">High-level view of the chatbot architecture showing key components and data flow.</div>
+                <div class="mermaid">
+graph TB
+    subgraph UI_SG["User Interface"]
+        UI[User Query]
+    end
+    
+    subgraph CORE_SG["Chatbot Core"]
+        CP[ChatbotProcessor]
+        SP[State Preparer]
+    end
+    
+    subgraph GRAPH_SG["LangGraph State Machine"]
+        ENTRY[Entry Point]
+        NODE[process_query Node]
+        STATE["ChatState<br/>TypedDict"]
+    end
+    
+    subgraph QUERY_SG["Query Processing"]
+        QO[Query Orchestrator]
+        LLM1["LLM with Tools<br/>Gemini 2.0 Flash"]
+        TP[Tool Processor]
+    end
+    
+    subgraph TOOL_SG["Tool System"]
+        TE[Tool Executor]
+        TH[Tool Handlers]
+        T1[wardrobe_search_tool]
+        T2[search_top_wear]
+        T3[search_bottom_wear]
+        T4[store_selected_item]
+    end
+    
+    subgraph DATA_SG["Data Layer"]
+        QD[Qdrant Vector DB]
+        WS[Wardrobe Search Service]
+    end
+    
+    subgraph RESP_SG["Response Generation"]
+        IV[Item Validator]
+        RG[Response Generator]
+        LLM2["Base LLM<br/>Context-Aware"]
+    end
+    
+    UI --> CP
+    CP --> SP
+    SP --> ENTRY
+    ENTRY --> NODE
+    NODE --> STATE
+    STATE --> QO
+    QO --> LLM1
+    LLM1 --> TP
+    TP --> TE
+    TE --> TH
+    TH --> T1
+    TH --> T2
+    TH --> T3
+    TH --> T4
+    T1 --> WS
+    T2 --> WS
+    T3 --> WS
+    WS --> QD
+    QD --> IV
+    IV --> RG
+    RG --> LLM2
+    LLM2 --> STATE
+    STATE --> CP
+    CP --> UI
+    
+    style UI fill:#e1f5ff
+    style CP fill:#fff4e1
+    style STATE fill:#ffe1f5
+    style LLM1 fill:#e1ffe1
+    style LLM2 fill:#e1ffe1
+    style QD fill:#f5e1ff
+                </div>
+            </div>
+
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #e1f5ff;"></div>
+                    <span class="legend-text">User Interface</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #fff4e1;"></div>
+                    <span class="legend-text">Core Processing</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #ffe1f5;"></div>
+                    <span class="legend-text">State Management</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #e1ffe1;"></div>
+                    <span class="legend-text">LLM Components</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #f5e1ff;"></div>
+                    <span class="legend-text">Data Storage</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Workflow Tab -->
+        <div id="main" class="tab-content">
+            <div class="diagram-container">
+                <div class="diagram-title">Complete Main Workflow</div>
+                <div class="diagram-description">End-to-end flow from user query to response, showing all decision points, tool executions, and state updates.</div>
+                <div class="mermaid">
+flowchart TD
+    Start([User Sends Query]) --> PrepState["State Preparer<br/>prepare_chat_state"]
+    
+    PrepState --> InitState{"Initialize<br/>ChatState"}
+    InitState -->|Create State| StateCreated["ChatState Created<br/>messages List user_id str<br/>user_context Dict<br/>wardrobe_items None<br/>final_response None<br/>selected_items None<br/>outfit_stage None"]
+    
+    StateCreated --> GraphEntry["LangGraph Entry Point<br/>build_chat_graph"]
+    
+    GraphEntry --> ProcessNode["Graph Node<br/>process_query"]
+    
+    ProcessNode --> Orchestrate["Query Orchestrator<br/>orchestrate_query_processing"]
+    
+    Orchestrate --> GetSystemPrompt["Get System Prompt<br/>get_fashion_assistant_system_prompt"]
+    
+    GetSystemPrompt --> LLMInitial["LLM Response Generator<br/>get_llm_response"]
+    
+    LLMInitial --> LLMWithTools["Gemini 2.0 Flash<br/>with Tools Bound"]
+    
+    LLMWithTools --> CheckResponse{"LLM Response<br/>Contains<br/>Tool Calls?"}
+    
+    CheckResponse -->|Yes Has tool_calls| ProcessTools["Tool Processor<br/>process_tools_and_triggers"]
+    CheckResponse -->|No Text only| NoToolsPath[No Tool Execution Path]
+    
+    ProcessTools --> CheckAutoTrigger{"Should Auto-Trigger<br/>Wardrobe Search?"}
+    
+    CheckAutoTrigger -->|Yes User said wardrobe<br/>but no tool called| AutoTrigger["Wardrobe Trigger<br/>auto_trigger_top_wear_search"]
+    
+    AutoTrigger --> AutoSearch["Auto Search Top Wear<br/>Extract occasion from history<br/>Default to casual"]
+    
+    AutoSearch --> ExecuteTools[Execute Tool Calls]
+    
+    CheckAutoTrigger -->|No Normal flow| ExecuteTools
+    NoToolsPath --> ValidateItems
+    
+    ExecuteTools --> ToolRouter{"Tool Router<br/>execute_tool_call"}
+    
+    ToolRouter -->|wardrobe_search_tool| WardrobeHandler["Wardrobe Handler<br/>handle_wardrobe_search"]
+    ToolRouter -->|search_top_wear| TopWearHandler["Top Wear Handler<br/>handle_search_top_wear"]
+    ToolRouter -->|search_bottom_wear| BottomWearHandler["Bottom Wear Handler<br/>handle_search_bottom_wear"]
+    ToolRouter -->|store_selected_item| StoreHandler["Store Item Handler<br/>handle_store_selected_item"]
+    
+    WardrobeHandler --> WardrobeSearch["Wardrobe Search Tool<br/>Search with query<br/>category limit"]
+    TopWearHandler --> TopSearch["Top Wear Tool<br/>Search for tops<br/>by occasion"]
+    BottomWearHandler --> BottomSearch["Bottom Wear Tool<br/>Search for bottoms<br/>matching selected top"]
+    StoreHandler --> StoreItem["Store Selected Item<br/>Save to selected_items<br/>state"]
+    
+    WardrobeSearch --> VectorSearch1["Qdrant Vector Search<br/>semantic search<br/>with filters"]
+    TopSearch --> VectorSearch2["Qdrant Vector Search<br/>filtered by top categories"]
+    BottomSearch --> VectorSearch3["Qdrant Vector Search<br/>filtered by bottom categories<br/>plus color style matching"]
+    
+    VectorSearch1 --> CollectItems[Collect Wardrobe Items]
+    VectorSearch2 --> CollectItems
+    VectorSearch3 --> CollectItems
+    StoreItem --> UpdateState["Update State<br/>selected_items<br/>outfit_stage"]
+    
+    CollectItems --> UpdateState
+    
+    UpdateState --> ValidateItems{"Item Validator<br/>validate_wardrobe_items"}
+    
+    ValidateItems -->|Valid items found| HasItems[Has Wardrobe Items]
+    ValidateItems -->|No valid items| NoValidItems[No Valid Items Found]
+    
+    HasItems --> GenerateFinal["Response Generator<br/>generate_final_response"]
+    
+    GenerateFinal --> BuildContext["Build Wardrobe Context<br/>get_wardrobe_search_context_prompt"]
+    
+    BuildContext --> IncludeSelected{"Selected Items<br/>in State?"}
+    
+    IncludeSelected -->|Has top selected| AddTopContext["Add Selected Top<br/>to Context"]
+    IncludeSelected -->|No selection| FinalLLM["Final LLM Call<br/>Base Gemini LLM<br/>with context"]
+    
+    AddTopContext --> FinalLLM
+    
+    FinalLLM --> FormatResponse["Format Response<br/>Numbered options<br/>with exact item details"]
+    
+    FormatResponse --> UpdateFinalState["Update Final State<br/>final_response str<br/>wardrobe_items List<br/>selected_items Dict<br/>outfit_stage str"]
+    
+    NoValidItems --> NoItemsResponse["Generate No Items Response<br/>generate_no_items_response"]
+    NoItemsResponse --> UpdateFinalState
+    
+    NoToolsPath --> NoItemsResponse
+    
+    UpdateFinalState --> GraphExit["Graph Exit<br/>Return Final State"]
+    
+    GraphExit --> ReturnResponse["Return Response Dict<br/>response str<br/>wardrobe_items List<br/>selected_items Dict<br/>outfit_stage str<br/>intent str"]
+    
+    ReturnResponse --> End([Return to User])
+    
+    style Start fill:#e1f5ff
+    style End fill:#e1f5ff
+    style GraphEntry fill:#fff4e1
+    style ProcessNode fill:#fff4e1
+    style LLMWithTools fill:#ffe1f5
+    style ToolRouter fill:#e1ffe1
+    style VectorSearch1 fill:#f5e1ff
+    style VectorSearch2 fill:#f5e1ff
+    style VectorSearch3 fill:#f5e1ff
+    style FinalLLM fill:#ffe1f5
+    style ReturnResponse fill:#e1f5ff
+                </div>
+            </div>
+        </div>
+
+        <!-- Scenarios Tab -->
+        <div id="scenarios" class="tab-content">
+            <div class="info-box">
+                <h3>📋 User Interaction Scenarios</h3>
+                <p>Different paths the workflow can take based on user queries and tool execution results.</p>
+            </div>
+
+            <div class="diagram-container">
+                <div class="diagram-title">Scenario 1: General Fashion Query</div>
+                <div class="mermaid">
+flowchart LR
+    A["👤 User: 'What colors go with blue?'"] --> B[LLM Response:<br/>No tool calls<br/>Text only]
+    B --> C[Generate No Items Response]
+    C --> D["📝 Return: General Fashion Advice"]
+                </div>
+            </div>
+
+            <div class="diagram-container">
+                <div class="diagram-title">Scenario 2: Wardrobe Search Query</div>
+                <div class="mermaid">
+flowchart LR
+    A["👤 User: 'Find blue jeans'"] --> B[LLM Calls:<br/>wardrobe_search_tool]
+    B --> C[Handler Executes:<br/>Search Qdrant]
+    C --> D[Items Found] --> E[Validate Items]
+    E --> F[Generate Response<br/>with Items]
+    F --> G["📝 Return: 5 blue jeans<br/>with details"]
+                </div>
+            </div>
+
+            <div class="diagram-container">
+                <div class="diagram-title">Scenario 3: Outfit Building - Top Selection</div>
+                <div class="mermaid">
+flowchart LR
+    A["👤 User: 'I want outfit for concert'"] --> B["🤖 LLM Asks:<br/>Wardrobe or general?"]
+    B --> C["👤 User: 'from wardrobe'"] --> D["🔧 LLM Calls:<br/>search_top_wear"]
+    D --> E["🔍 Search Tops<br/>for 'concert'"]
+    E --> F["✅ 5 Top Options Found"]
+    F --> G["📝 Present Options 1-5"]
+    G --> H["👤 User Selects Option 2"]
+    H --> I["💾 Store Selected Item"]
+    I --> J["📊 State: outfit_stage =<br/>'tops_selected'"]
+                </div>
+            </div>
+
+            <div class="diagram-container">
+                <div class="diagram-title">Scenario 4: Outfit Building - Bottom Selection</div>
+                <div class="mermaid">
+flowchart LR
+    A["✅ Top Selected"] --> B["🔧 LLM Calls:<br/>search_bottom_wear"]
+    B --> C["🔍 Search Bottoms<br/>Matching Selected Top"]
+    C --> D["✅ 5 Bottom Options Found"]
+    D --> E["📝 Present Options<br/>with Matching Logic"]
+    E --> F["👤 User Selects Option 3"]
+    F --> G["💾 Store Selected Bottom"]
+    G --> H["📊 State: outfit_stage =<br/>'complete'"]
+                </div>
+            </div>
+
+            <div class="diagram-container">
+                <div class="diagram-title">Scenario 5: Auto-Trigger Wardrobe Search</div>
+                <div class="mermaid">
+flowchart LR
+    A["User: from wardrobe"] --> B{"LLM Called<br/>search_top_wear?"}
+    B -->|No| C["Auto-Trigger Detected"]
+    C --> D["Extract Occasion<br/>from History"]
+    D --> E["Auto Call<br/>search_top_wear"]
+    E --> F["Search and Return Items"]
+    B -->|Yes| F
+                </div>
+            </div>
+        </div>
+
+        <!-- Tools Tab -->
+        <div id="tools" class="tab-content">
+            <div class="diagram-container">
+                <div class="diagram-title">Tool Execution Flow</div>
+                <div class="diagram-description">Detailed flow showing how tools are routed, executed, and how results flow back to the state.</div>
+                <div class="mermaid">
+flowchart TD
+    ToolCall[Tool Call Detected] --> Router{"Which Tool?"}
+    
+    Router -->|wardrobe_search_tool| WS[Wardrobe Search]
+    Router -->|search_top_wear| TW[Top Wear Search]
+    Router -->|search_bottom_wear| BW[Bottom Wear Search]
+    Router -->|store_selected_item| ST[Store Selected]
+    
+    WS --> WSHandler["Handler<br/>Extract query limit category"]
+    WSHandler --> WSInvoke["Tool Invoke<br/>search_wardrobe_items"]
+    
+    TW --> TWHandler["Handler<br/>Extract occasion"]
+    TWHandler --> TWInvoke["Tool Invoke<br/>Search and Filter Top Categories"]
+    
+    BW --> BWHandler["Handler<br/>Get selected_top<br/>from state"]
+    BWHandler --> BWInvoke["Tool Invoke<br/>Search and Filter Bottom<br/>Match Top Style"]
+    
+    ST --> STHandler["Handler<br/>Find item in<br/>recent_results"]
+    STHandler --> STUpdate["Update selected_items<br/>Set outfit_stage"]
+    
+    WSInvoke --> VectorDB[Qdrant Vector DB]
+    TWInvoke --> VectorDB
+    BWInvoke --> VectorDB
+    
+    VectorDB --> Results[Search Results]
+    STUpdate --> StateUpdate[Update ChatState]
+    Results --> StateUpdate
+    
+    StateUpdate --> Continue[Continue Processing]
+    
+    style ToolCall fill:#e1f5ff
+    style Router fill:#fff4e1
+    style VectorDB fill:#f5e1ff
+    style StateUpdate fill:#ffe1f5
+                </div>
+            </div>
+
+            <div class="info-box">
+                <h3>🔧 Available Tools</h3>
+                <ul>
+                    <li><strong>wardrobe_search_tool</strong>: General semantic search through user's wardrobe</li>
+                    <li><strong>search_top_wear</strong>: Occasion-based top wear search with category filtering</li>
+                    <li><strong>search_bottom_wear</strong>: Bottom wear search matching selected top's color/style</li>
+                    <li><strong>store_selected_item</strong>: Stores user selections in state for outfit building</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- State Management Tab -->
+        <div id="state" class="tab-content">
+            <div class="diagram-container">
+                <div class="diagram-title">State Management Flow</div>
+                <div class="diagram-description">How ChatState evolves through the workflow, showing state transitions and updates.</div>
+                <div class="mermaid">
+stateDiagram-v2
+    [*] --> Initial: User Query
+    Initial: messages: List<br/>user_id: str<br/>wardrobe_items: None<br/>final_response: None
+    
+    Initial --> Processing: Graph Invoke
+    Processing: Processing Query<br/>with LLM & Tools
+    
+    Processing --> ToolExecution: Tool Calls Detected
+    Processing --> ResponseGen: No Tools
+    
+    ToolExecution: Executing Tools<br/>Searching Wardrobe
+    
+    ToolExecution --> Validating: Items Found
+    Validating: Validating Item<br/>Structure
+    
+    Validating --> ResponseGen: Valid Items
+    Validating --> NoItems: Invalid/Empty
+    
+    ResponseGen: Generating Final<br/>Response with Context
+    
+    ResponseGen --> Final: Response Ready
+    NoItems --> Final: No Items Response
+    
+    Final: final_response: str<br/>wardrobe_items: List<br/>selected_items: Dict<br/>outfit_stage: str
+    
+    Final --> [*]: Return to User
+                </div>
+            </div>
+
+            <div class="diagram-container">
+                <div class="diagram-title">Graph Structure (LangGraph)</div>
+                <div class="mermaid">
+graph LR
+    Entry[Entry Point] --> Node1[process_query Node]
+    Node1 --> END[END]
+    
+    Node1 -->|State Passed| State["ChatState<br/>TypedDict"]
+    State -->|State Updated| Node1
+    
+    style Entry fill:#90EE90
+    style Node1 fill:#FFD700
+    style END fill:#FF6B6B
+    style State fill:#87CEEB
+                </div>
+            </div>
+
+            <div class="info-box">
+                <h3>📊 ChatState Structure</h3>
+                <div class="code-block">
+ChatState = {
+    "messages": Annotated[List, operator.add],  # Conversation history
+    "user_id": str,                             # User identifier
+    "user_context": Optional[Dict],             # User profile
+    "wardrobe_items": Optional[List[Dict]],      # Found items
+    "final_response": Optional[str],             # Generated response
+    "selected_items": Optional[Dict],            # Selected top/bottom
+    "outfit_stage": Optional[str]                # Current stage
+}
+                </div>
+                <p><strong>Outfit Stages:</strong> None → searching_tops → tops_selected → searching_bottoms → complete</p>
+            </div>
+        </div>
+
+        <!-- Error Handling Tab -->
+        <div id="errors" class="tab-content">
+            <div class="diagram-container">
+                <div class="diagram-title">Error Handling Flow</div>
+                <div class="mermaid">
+flowchart TD
+    Process[Processing] --> Error{"Error<br/>Occurred?"}
+    
+    Error -->|No| Success[Success Path]
+    Error -->|Yes| ErrorType{"Error Type?"}
+    
+    ErrorType -->|Tool Execution| ToolError["Log Error<br/>Continue with<br/>empty results"]
+    ErrorType -->|LLM Error| LLMError["Log Error<br/>Return Fallback<br/>Message"]
+    ErrorType -->|Validation Error| ValidError["Log Warning<br/>Return No Items<br/>Message"]
+    ErrorType -->|Graph Error| GraphError["Log Error<br/>Return Generic<br/>Error Message"]
+    
+    ToolError --> Fallback[Generate Fallback]
+    LLMError --> Fallback
+    ValidError --> Fallback
+    GraphError --> Fallback
+    
+    Fallback --> Return[Return Error Response]
+    Success --> Return
+    
+    style Process fill:#e1f5ff
+    style Error fill:#fff4e1
+    style Fallback fill:#ffe1f5
+    style Return fill:#ff6b6b,color:#fff
+                </div>
+            </div>
+
+            <div class="info-box">
+                <h3>🛡️ Error Handling Strategies</h3>
+                <ul>
+                    <li><strong>Tool Execution Errors</strong>: Logged, processing continues with empty results → generates "no items found" response</li>
+                    <li><strong>LLM Errors</strong>: Logged, returns user-friendly fallback message asking to rephrase</li>
+                    <li><strong>Validation Errors</strong>: Items without required fields are filtered out, warning logged</li>
+                    <li><strong>Graph Errors</strong>: Caught at graph level, returns generic error message</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Mermaid
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default',
+            themeVariables: {
+                primaryColor: '#667eea',
+                primaryTextColor: '#fff',
+                primaryBorderColor: '#764ba2',
+                lineColor: '#667eea',
+                secondaryColor: '#f0f0f0',
+                tertiaryColor: '#fafafa'
+            },
+            flowchart: {
+                curve: 'basis',
+                padding: 20,
+                nodeSpacing: 50,
+                rankSpacing: 80
+            }
+        });
+
+        // Tab switching functionality
+        function showTab(tabName) {
+            // Hide all tab contents
+            const tabContents = document.querySelectorAll('.tab-content');
+            tabContents.forEach(content => {
+                content.classList.remove('active');
+            });
+
+            // Remove active class from all tabs
+            const tabs = document.querySelectorAll('.tab');
+            tabs.forEach(tab => {
+                tab.classList.remove('active');
+            });
+
+            // Show selected tab content
+            document.getElementById(tabName).classList.add('active');
+
+            // Add active class to clicked tab
+            event.target.classList.add('active');
+
+            // Re-render Mermaid diagrams in the active tab
+            setTimeout(() => {
+                mermaid.init(undefined, `#${tabName} .mermaid`);
+            }, 100);
+        }
+
+        // Re-render all diagrams on load
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                mermaid.init(undefined, document.querySelectorAll('.mermaid'));
+            }, 500);
+        });
+    </script>
+</body>
+</html>
+
